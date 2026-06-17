@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard financeiro</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--gold:#BA7517;--cream:#FAF7F2;--card:#FFFFFF;--bd:#ECE7DD;--ink:#2C2A26;--mut:#8A857C;--pos:#2E7D32;--neg:#C0392B;--surf:#F3EFE7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cream);color:var(--ink);font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5}
+.wrap{max-width:1000px;margin:0 auto;padding:24px 18px 60px}
+.bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:22px}
+.bar h1{font-family:Georgia,'Times New Roman',serif;font-size:22px;font-weight:600;margin:0}
+.bar .sb{font-size:13px;color:var(--mut);margin-top:2px}
+.tabs{display:flex;gap:6px;background:var(--surf);padding:4px;border-radius:10px}
+.tabs button{border:none;background:transparent;color:var(--mut);font-size:14px;font-weight:600;padding:7px 16px;border-radius:7px;cursor:pointer}
+.tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.saved{font-size:12px;color:var(--mut)}
+.sec{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;margin:26px 0 12px}
+.sec .ic{color:var(--gold);font-size:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px}
+.cardk{position:relative;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px 16px}
+.cardk:hover{z-index:30}
+.lbl{font-size:13px;color:var(--mut);margin:0 26px 6px 0}
+.val{font-size:24px;font-weight:600;line-height:1.1}
+.val.pos{color:var(--pos)}.val.neg{color:var(--neg)}
+.subt{font-size:12px;margin:5px 0 0;color:var(--mut)}
+.subt.pos{color:var(--pos)}.subt.neg{color:var(--neg)}
+.info{position:absolute;top:11px;right:12px;width:17px;height:17px;border:1px solid var(--mut);color:var(--mut);border-radius:50%;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;cursor:help}
+.tip{position:absolute;top:32px;right:12px;width:200px;background:#fff;border:1px solid #DAD3C6;border-radius:8px;padding:9px 11px;font-size:12px;line-height:1.5;color:#555049;opacity:0;visibility:hidden;transition:opacity .12s;z-index:40;box-shadow:0 4px 14px rgba(0,0,0,.08);pointer-events:none}
+.info:hover + .tip,.info:focus + .tip{opacity:1;visibility:visible}
+.legend{display:flex;flex-wrap:wrap;gap:18px;margin:6px 0 10px;font-size:12px;color:var(--mut)}
+.legend span{display:flex;align-items:center;gap:6px}
+.chartbox{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px 16px 8px}
+.cv{position:relative;width:100%;height:300px}
+.panel{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:6px 16px 16px;margin-bottom:18px}
+.panel h3{font-size:15px;font-weight:600;margin:14px 0 4px}
+.panel .hint{font-size:12px;color:var(--mut);margin:0 0 10px}
+table.t{width:100%;border-collapse:collapse;font-size:14px}
+table.t th{text-align:left;font-weight:600;color:var(--mut);font-size:12px;padding:6px 6px;border-bottom:1px solid var(--bd)}
+table.t td{padding:4px 6px;border-bottom:1px solid #F2EEE6}
+table.t input,table.t select{width:100%;border:1px solid var(--bd);border-radius:6px;padding:6px 8px;font-size:14px;font-family:inherit;background:#fff}
+table.t input:focus,table.t select:focus{outline:none;border-color:var(--gold)}
+.params{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.params label{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
+.params input{width:100%;border:1px solid var(--bd);border-radius:6px;padding:8px;font-size:15px;font-family:inherit}
+.del{background:none;border:none;color:var(--neg);cursor:pointer;font-size:16px;line-height:1;padding:2px 6px}
+.add{background:none;border:1px dashed var(--mut);color:var(--mut);border-radius:7px;padding:6px 12px;font-size:13px;cursor:pointer;margin-top:8px}
+.add:hover{border-color:var(--gold);color:var(--gold)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.actions button{background:#fff;border:1px solid var(--bd);border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer}
+.actions button:hover{border-color:var(--gold);color:var(--gold)}
+.hide{display:none}
+.numcol{width:110px}.mescol{width:80px}.tipocol{width:120px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <div>
+      <h1>Dashboard financeiro</h1>
+      <div class="sb">Fluxo de caixa · jun 2026 – mai 2027</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:14px">
+      <div class="tabs"><button id="tabDash" class="on" onclick="show('dash')">Dashboard</button><button id="tabData" onclick="show('data')">Dados</button></div>
+      <span class="saved" id="saved"></span>
+    </div>
+  </div>
+
+  <div id="viewDash">
+    <div id="dash"></div>
+    <div class="sec"><span class="ic">▦</span>Visão mensal</div>
+    <div class="legend">
+      <span><span style="width:11px;height:11px;border-radius:2px;background:#EF9F27"></span>Receita</span>
+      <span><span style="width:16px;height:0;border-top:2px dashed #8A857C"></span>Despesa</span>
+      <span><span style="width:16px;height:0;border-top:2px solid #2E7D32"></span>Saldo acumulado</span>
+    </div>
+    <div class="chartbox"><div class="cv"><canvas id="cf" role="img" aria-label="Gráfico mensal de receita, despesa e saldo acumulado."></canvas></div></div>
+  </div>
+
+  <div id="viewData" class="hide">
+    <div class="panel">
+      <h3>Parâmetros</h3>
+      <p class="hint">Valores base do negócio.</p>
+      <div class="params">
+        <div><label>Caixa inicial (R$)</label><input type="number" id="p_caixa"></div>
+        <div><label>Pró-labore mensal (R$)</label><input type="number" id="p_pro"></div>
+        <div><label>DAS-MEI mensal (R$)</label><input type="number" id="p_das"></div>
+        <div><label>CAC por cliente (R$)</label><input type="number" id="p_cac"></div>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>Clientes recorrentes</h3>
+      <p class="hint">Alimenta o MRR. Mês: 1 = jun/26 … 12 = mai/27. Deixe "fim" vazio se o cliente segue ativo.</p>
+      <table class="t" id="tbClientes"><thead><tr><th>Cliente</th><th class="numcol">Valor mensal</th><th class="mescol">Início</th><th class="mescol">Fim</th><th></th></tr></thead><tbody></tbody></table>
+      <button class="add" onclick="addRow('clientes')">+ adicionar cliente</button>
+    </div>
+    <div class="panel">
+      <h3>Projetos pontuais</h3>
+      <p class="hint">Receita avulsa, no mês do recebimento.</p>
+      <table class="t" id="tbProjetos"><thead><tr><th>Descrição</th><th class="numcol">Valor</th><th class="mescol">Mês</th><th></th></tr></thead><tbody></tbody></table>
+      <button class="add" onclick="addRow('projetos')">+ adicionar projeto</button>
+    </div>
+    <div class="panel">
+      <h3>Despesas mensais</h3>
+      <p class="hint">Custos que se repetem todo mês. Marque como "Variável" o que cresce junto com a receita (ex.: tráfego repassado, comissão) — é isso que define a margem de contribuição.</p>
+      <table class="t" id="tbDespesas"><thead><tr><th>Item</th><th class="numcol">Valor mensal</th><th class="tipocol">Tipo</th><th></th></tr></thead><tbody></tbody></table>
+      <button class="add" onclick="addRow('despesas')">+ adicionar despesa</button>
+    </div>
+    <div class="panel">
+      <h3>Investimentos</h3>
+      <p class="hint">Aportes e compras pontuais, no mês em que ocorrem.</p>
+      <table class="t" id="tbInvestimentos"><thead><tr><th>Item</th><th class="numcol">Valor</th><th class="mescol">Mês</th><th></th></tr></thead><tbody></tbody></table>
+      <button class="add" onclick="addRow('investimentos')">+ adicionar investimento</button>
+    </div>
+    <div class="actions">
+      <button onclick="exportXlsx()">Exportar .xlsx</button>
+      <button onclick="backup()">Backup (.json)</button>
+      <button onclick="document.getElementById('restore').click()">Restaurar backup</button>
+      <input type="file" id="restore" accept=".json" class="hide">
+      <button onclick="resetExample()">Restaurar exemplo</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const CONFIG=[
+ {t:'Caixa',ic:'❖',cards:[
+  {k:'Saldo em caixa hoje',f:'curr',tip:'Quanto você tem disponível em caixa neste momento.'},
+  {k:'Saldo projetado (12m)',f:'curr',tip:'Quanto deve sobrar em caixa ao fim dos 12 meses, somando entradas e saídas previstas.',sub:'saldoDelta'},
+  {k:'Resultado médio/mês',f:'curr',tip:'Média de quanto entra menos quanto sai por mês no período.',signed:1},
+  {k:'Runway',f:'text',tip:'Por quantos meses o caixa atual aguenta caso as saídas passem a superar as entradas.',sub:'runway'}
+ ]},
+ {t:'Receita',ic:'↗',cards:[
+  {k:'MRR (recorrente)',f:'curr',tip:'Receita recorrente mensal: a soma dos contratos fixos que se repetem todo mês.'},
+  {k:'ARR',f:'curr',tip:'Receita recorrente anual: o MRR multiplicado por 12.'},
+  {k:'Ticket médio (ARPU)',f:'curr',tip:'Receita média gerada por cliente ativo no mês (ARPU).'},
+  {k:'Receita total (12m)',f:'curr',tip:'Soma de toda a receita prevista nos 12 meses (recorrente + pontual).'},
+  {k:'Mix recorrente',f:'pct',tip:'Quanto da receita vem de contratos recorrentes versus projetos pontuais.',sub:'mix'},
+  {k:'Crescimento médio MoM',f:'pct',tip:'Crescimento médio da receita de um mês para o outro (month over month).',signed:1}
+ ]},
+ {t:'Clientes e retenção',ic:'◍',cards:[
+  {k:'Clientes ativos',f:'int',tip:'Número de clientes pagantes no mês.'},
+  {k:'Churn de clientes',f:'pct',tip:'Percentual de clientes que cancelam por mês.'},
+  {k:'Churn de receita',f:'pct',tip:'Percentual da receita recorrente perdida por mês com cancelamentos.'},
+  {k:'LTV',f:'curr',tip:'Valor total que um cliente gera enquanto fica com você (lifetime value).'},
+  {k:'CAC',f:'currtext',tip:'Custo de aquisição de cliente: quanto você gasta, em média, para conquistar um novo cliente. Preencha em Parâmetros.'},
+  {k:'LTV : CAC',f:'text',tip:'Quantas vezes o valor do cliente cobre o custo de adquiri-lo. Acima de 3x é saudável.'}
+ ]},
+ {t:'Rentabilidade',ic:'◆',cards:[
+  {k:'Despesa mensal',f:'curr',tip:'Média mensal das saídas: ferramentas, impostos, pró-labore e investimentos.'},
+  {k:'Margem de contribuição',f:'pct',tip:'Percentual da receita que sobra depois dos custos marcados como variáveis.'},
+  {k:'Lucro/prejuízo do mês',f:'curr',tip:'Receita do mês menos todas as despesas do mês.',signed:1},
+  {k:'Ponto de equilíbrio',f:'curr',tip:'Faturamento mensal mínimo para cobrir os custos fixos e não ter prejuízo (break-even).',sub:'pe'}
+ ]}
+];
+
+const EXAMPLE={
+ params:{caixaInicial:15000,proLabore:4000,das:76,cac:0},
+ clientes:[{nome:'Cliente A',valor:1500,inicio:1,fim:null},{nome:'Cliente B',valor:1200,inicio:1,fim:null},{nome:'Cliente C',valor:1800,inicio:1,fim:null},{nome:'Cliente D',valor:1000,inicio:2,fim:null},{nome:'Cliente E',valor:2000,inicio:3,fim:null},{nome:'Cliente F',valor:1500,inicio:5,fim:null},{nome:'Cliente G',valor:1300,inicio:7,fim:10},{nome:'Cliente H',valor:1700,inicio:8,fim:null},{nome:'Cliente I',valor:1600,inicio:10,fim:null},{nome:'Cliente J',valor:2200,inicio:11,fim:null}],
+ projetos:[{desc:'Landing page',valor:5000,mes:3},{desc:'Setup automação N8N',valor:3500,mes:6},{desc:'Implantação CRM',valor:6000,mes:11}],
+ despesas:[{item:'N8N (hosting)',valor:80,tipo:'Fixa'},{item:'Vercel',valor:100,tipo:'Fixa'},{item:'Supabase',valor:120,tipo:'Fixa'},{item:'Gateway WhatsApp',valor:200,tipo:'Fixa'},{item:'Ferramentas diversas',valor:150,tipo:'Variável'}],
+ investimentos:[{item:'Notebook / equipamento',valor:6000,mes:1},{item:'Curso + ferramentas',valor:1500,mes:4},{item:'Branding / reserva',valor:2000,mes:7}]
+};
+const MESES=['jun','jul','ago','set','out','nov','dez','jan','fev','mar','abr','mai'];
+const KEY='dashboard_financeiro_v1';
+let state, chart, hasLS=true;
+
+function clone(o){return JSON.parse(JSON.stringify(o));}
+function load(){try{const s=localStorage.getItem(KEY);if(s)return JSON.parse(s);}catch(e){hasLS=false;}return null;}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state));document.getElementById('saved').textContent='salvo automaticamente';}catch(e){hasLS=false;document.getElementById('saved').textContent='alterações apenas nesta sessão';}}
+
+function compute(){
+ const p=state.params;const F=[];let prevSaldo=0,prevReceita=0;
+ const cv=state.despesas.filter(d=>d.tipo==='Variável').reduce((a,d)=>a+(+d.valor||0),0);
+ const cf=state.despesas.filter(d=>d.tipo!=='Variável').reduce((a,d)=>a+(+d.valor||0),0);
+ const dm=cv+cf;
+ const ativo=(c,m)=>(+c.inicio<=m)&&(c.fim==null||c.fim===''||+c.fim>=m);
+ for(let m=1;m<=12;m++){
+  const mrr=state.clientes.filter(c=>ativo(c,m)).reduce((a,c)=>a+(+c.valor||0),0);
+  const pont=state.projetos.filter(pr=>+pr.mes===m).reduce((a,pr)=>a+(+pr.valor||0),0);
+  const receita=mrr+pont;
+  const invest=state.investimentos.filter(i=>+i.mes===m).reduce((a,i)=>a+(+i.valor||0),0);
+  const despTotal=dm+(+p.proLabore||0)+(+p.das||0)+invest;
+  const resultado=receita-despTotal;
+  const saldo=(m===1?(+p.caixaInicial||0):prevSaldo)+resultado;
+  const ativos=state.clientes.filter(c=>ativo(c,m)).length;
+  const perdidos=state.clientes.filter(c=>c.fim!=null&&c.fim!==''&&+c.fim===m).length;
+  const lostMRR=state.clientes.filter(c=>c.fim!=null&&c.fim!==''&&+c.fim===m).reduce((a,c)=>a+(+c.valor||0),0);
+  const growth=(m===1)?null:(prevReceita===0?0:receita/prevReceita-1);
+  F.push({m,mrr,pont,receita,invest,despTotal,resultado,saldo,ativos,perdidos,churnCli:ativos>0?perdidos/ativos:0,churnRec:mrr>0?lostMRR/mrr:0,growth});
+  prevSaldo=saldo;prevReceita=receita;
+ }
+ const sum=(a,k)=>a.reduce((x,o)=>x+(o[k]||0),0);const avg=(a,k)=>a.length?sum(a,k)/a.length:0;
+ const sumR=sum(F,'receita'),sumM=sum(F,'mrr'),avgRes=avg(F,'resultado');
+ const ticket=F[0].ativos>0?F[0].mrr/F[0].ativos:0;
+ const gA=F.slice(1).map(o=>o.growth);const avgG=gA.length?gA.reduce((a,b)=>a+b,0)/gA.length:0;
+ const avgCC=avg(F,'churnCli');const ltv=avgCC>0?ticket/avgCC:null;
+ const cac=(+p.cac||0)>0?+p.cac:null;
+ const margem=sumR>0?(sumR-cv*12)/sumR:0;const fix=cf+(+p.proLabore||0)+(+p.das||0);const pe=margem>0?fix/margem:0;
+ const kpi={
+  'Saldo em caixa hoje':+p.caixaInicial||0,'Saldo projetado (12m)':F[11].saldo,'Resultado médio/mês':avgRes,
+  'Runway':avgRes>=0?'Caixa positivo':((+p.caixaInicial||0)/Math.abs(avgRes)).toFixed(1).replace('.',',')+' meses',
+  'MRR (recorrente)':F[0].mrr,'ARR':F[0].mrr*12,'Ticket médio (ARPU)':ticket,'Receita total (12m)':sumR,
+  'Mix recorrente':sumR>0?sumM/sumR:0,'Crescimento médio MoM':avgG,'Clientes ativos':F[0].ativos,
+  'Churn de clientes':avgCC,'Churn de receita':avg(F,'churnRec'),'LTV':ltv===null?'—':ltv,
+  'CAC':cac===null?'a definir':cac,'LTV : CAC':(cac&&ltv)?(ltv/cac).toFixed(1).replace('.',',')+'x':'—',
+  'Despesa mensal':avg(F,'despTotal'),'Margem de contribuição':margem,'Lucro/prejuízo do mês':F[0].resultado,'Ponto de equilíbrio':pe
+ };
+ const flow={meses:MESES.slice(),receita:F.map(o=>Math.round(o.receita)),despesa:F.map(o=>Math.round(o.despTotal)),saldo:F.map(o=>Math.round(o.saldo))};
+ return {kpi,flow,F};
+}
+function fmt(v,f){
+ if(v===null||v===undefined||v==='')return '—';
+ if(typeof v==='string')return v;
+ if(f==='curr')return (v<0?'-':'')+'R$ '+Math.abs(Math.round(v)).toLocaleString('pt-BR');
+ if(f==='pct')return (v*100).toFixed(1).replace('.',',')+'%';
+ if(f==='int')return Math.round(v).toLocaleString('pt-BR');
+ if(f==='currtext')return typeof v==='number'?fmt(v,'curr'):v;
+ return String(v);
+}
+function el(tag,cls,html){const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e;}
+function buildDash(){
+ const dash=document.getElementById('dash');dash.innerHTML='';
+ CONFIG.forEach(sec=>{
+  const h=el('div','sec');h.appendChild(el('span','ic',sec.ic));h.appendChild(document.createTextNode(' '+sec.t));dash.appendChild(h);
+  const g=el('div','grid');
+  sec.cards.forEach(c=>{
+   const card=el('div','cardk');
+   const info=el('span','info','i');info.tabIndex=0;info.setAttribute('role','button');info.setAttribute('aria-label','Sobre '+c.k);
+   card.appendChild(info);card.appendChild(el('div','tip',c.tip));
+   card.appendChild(el('p','lbl',c.k));
+   const v=el('div','val');v.dataset.key=c.k;v.dataset.fmt=c.f;if(c.signed)v.dataset.signed='1';card.appendChild(v);
+   if(c.sub){const s=el('p','subt');s.dataset.sub=c.sub;card.appendChild(s);}
+   g.appendChild(card);
+  });
+  dash.appendChild(g);
+ });
+}
+function renderDash(){
+ const {kpi,flow}=compute();
+ document.querySelectorAll('.val').forEach(v=>{
+  const val=kpi[v.dataset.key];v.textContent=fmt(val,v.dataset.fmt);
+  v.classList.remove('pos','neg');if(v.dataset.signed&&typeof val==='number')v.classList.add(val>=0?'pos':'neg');
+ });
+ document.querySelectorAll('.subt').forEach(s=>{
+  const t=s.dataset.sub;s.classList.remove('pos','neg');
+  if(t==='saldoDelta'){const d=kpi['Saldo projetado (12m)']-kpi['Saldo em caixa hoje'];s.textContent=(d>=0?'+':'-')+'R$ '+Math.abs(Math.round(d)).toLocaleString('pt-BR');s.classList.add(d>=0?'pos':'neg');}
+  else if(t==='runway'){s.textContent=String(kpi['Runway']).indexOf('Caixa')===0?'sem burn projetado':'até o caixa zerar';}
+  else if(t==='mix'){s.textContent=((1-kpi['Mix recorrente'])*100).toFixed(0)+'% pontual';}
+  else if(t==='pe'){s.textContent='faturamento p/ empatar';}
+ });
+ drawChart(flow);
+}
+function drawChart(flow){
+ const ctx=document.getElementById('cf');const brl=v=>'R$ '+Math.round(v/1000)+'k';
+ const cfg={data:{labels:flow.meses,datasets:[
+   {type:'bar',label:'Receita',data:flow.receita,backgroundColor:'#EF9F27',borderRadius:3,yAxisID:'y',order:3},
+   {type:'line',label:'Despesa',data:flow.despesa,borderColor:'#8A857C',borderDash:[5,5],borderWidth:2,pointRadius:2,tension:.3,yAxisID:'y',order:2},
+   {type:'line',label:'Saldo acumulado',data:flow.saldo,borderColor:'#2E7D32',borderWidth:2,pointRadius:2,tension:.3,yAxisID:'y1',order:1}
+ ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},
+   tooltip:{callbacks:{label:c=>c.dataset.label+': R$ '+c.parsed.y.toLocaleString('pt-BR')}}},
+   scales:{y:{position:'left',ticks:{callback:brl,font:{size:11}},grid:{color:'rgba(0,0,0,.06)'}},
+     y1:{position:'right',ticks:{callback:brl,font:{size:11}},grid:{display:false}},
+     x:{ticks:{autoSkip:false,font:{size:11}},grid:{display:false}}}}};
+ if(chart){chart.data=cfg.data;chart.update();}else{chart=new Chart(ctx,cfg);}
+}
+
+function input(val,group,idx,field,attrs){
+ const i=el('input');i.value=(val==null?'':val);i.dataset.g=group;i.dataset.i=idx;i.dataset.f=field;
+ if(attrs)for(const k in attrs)i.setAttribute(k,attrs[k]);return i;
+}
+function buildData(){
+ document.getElementById('p_caixa').value=state.params.caixaInicial;
+ document.getElementById('p_pro').value=state.params.proLabore;
+ document.getElementById('p_das').value=state.params.das;
+ document.getElementById('p_cac').value=state.params.cac;
+ rowsClientes();rowsSimple('projetos','tbProjetos','desc','mes');rowsDespesas();rowsSimple('investimentos','tbInvestimentos','item','mes');
+}
+function tr(){return el('tr');}
+function tdWrap(child){const td=el('td');td.appendChild(child);return td;}
+function delBtn(group,idx){const b=el('button','del','×');b.title='remover';b.onclick=()=>{state[group].splice(idx,1);recalc();buildData();};return b;}
+function rowsClientes(){
+ const tb=document.querySelector('#tbClientes tbody');tb.innerHTML='';
+ state.clientes.forEach((c,i)=>{const r=tr();
+  r.appendChild(tdWrap(input(c.nome,'clientes',i,'nome')));
+  r.appendChild(tdWrap(input(c.valor,'clientes',i,'valor',{type:'number'})));
+  r.appendChild(tdWrap(input(c.inicio,'clientes',i,'inicio',{type:'number',min:1,max:12})));
+  r.appendChild(tdWrap(input(c.fim,'clientes',i,'fim',{type:'number',min:1,max:12})));
+  r.appendChild(tdWrap(delBtn('clientes',i)));tb.appendChild(r);});
+}
+function rowsDespesas(){
+ const tb=document.querySelector('#tbDespesas tbody');tb.innerHTML='';
+ state.despesas.forEach((d,i)=>{const r=tr();
+  r.appendChild(tdWrap(input(d.item,'despesas',i,'item')));
+  r.appendChild(tdWrap(input(d.valor,'despesas',i,'valor',{type:'number'})));
+  const sel=el('select');sel.dataset.g='despesas';sel.dataset.i=i;sel.dataset.f='tipo';
+  ['Fixa','Variável'].forEach(o=>{const op=el('option',null,o);op.value=o;if(d.tipo===o)op.selected=true;sel.appendChild(op);});
+  r.appendChild(tdWrap(sel));
+  r.appendChild(tdWrap(delBtn('despesas',i)));tb.appendChild(r);});
+}
+function rowsSimple(group,tbid,field1,field2){
+ const tb=document.querySelector('#'+tbid+' tbody');tb.innerHTML='';
+ state[group].forEach((o,i)=>{const r=tr();
+  r.appendChild(tdWrap(input(o[field1],group,i,field1)));
+  r.appendChild(tdWrap(input(o.valor,group,i,'valor',{type:'number'})));
+  r.appendChild(tdWrap(input(o[field2],group,i,field2,{type:'number',min:1,max:12})));
+  r.appendChild(tdWrap(delBtn(group,i)));tb.appendChild(r);});
+}
+function addRow(group){
+ const def={clientes:{nome:'',valor:0,inicio:1,fim:null},projetos:{desc:'',valor:0,mes:1},despesas:{item:'',valor:0,tipo:'Fixa'},investimentos:{item:'',valor:0,mes:1}};
+ state[group].push(clone(def[group]));recalc();buildData();
+}
+function onEdit(e){
+ const t=e.target;if(!t.dataset||!t.dataset.g)return;
+ const g=t.dataset.g,i=+t.dataset.i,f=t.dataset.f;let v=t.value;
+ const numFields=['valor','inicio','fim','mes'];
+ if(numFields.includes(f)){v=(v===''?(f==='fim'?null:0):+v);}
+ state[g][i][f]=v;recalc();
+}
+function onParam(){
+ state.params.caixaInicial=+document.getElementById('p_caixa').value||0;
+ state.params.proLabore=+document.getElementById('p_pro').value||0;
+ state.params.das=+document.getElementById('p_das').value||0;
+ state.params.cac=+document.getElementById('p_cac').value||0;
+ recalc();
+}
+function recalc(){save();renderDash();}
+
+function show(v){
+ document.getElementById('viewDash').classList.toggle('hide',v!=='dash');
+ document.getElementById('viewData').classList.toggle('hide',v!=='data');
+ document.getElementById('tabDash').classList.toggle('on',v==='dash');
+ document.getElementById('tabData').classList.toggle('on',v==='data');
+}
+
+function exportXlsx(){
+ const {kpi,F}=compute();const wb=XLSX.utils.book_new();
+ const par=[['Parâmetro','Valor'],['Caixa inicial',state.params.caixaInicial],['Pró-labore mensal',state.params.proLabore],['DAS-MEI mensal',state.params.das],['CAC',state.params.cac]];
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(par),'Parâmetros');
+ const cli=[['Cliente','Valor mensal','Início','Fim']].concat(state.clientes.map(c=>[c.nome,c.valor,c.inicio,c.fim]));
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(cli),'Clientes');
+ const pro=[['Descrição','Valor','Mês']].concat(state.projetos.map(p=>[p.desc,p.valor,p.mes]));
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(pro),'Projetos');
+ const des=[['Item','Valor mensal','Tipo']].concat(state.despesas.map(d=>[d.item,d.valor,d.tipo]));
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(des),'Despesas');
+ const inv=[['Item','Valor','Mês']].concat(state.investimentos.map(i=>[i.item,i.valor,i.mes]));
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(inv),'Investimentos');
+ const fm=[['Mês','Receita','Despesa total','Resultado','Saldo acumulado','Clientes ativos']].concat(F.map((o,i)=>[MESES[i]+'/'+(i<7?'26':'27'),Math.round(o.receita),Math.round(o.despTotal),Math.round(o.resultado),Math.round(o.saldo),o.ativos]));
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(fm),'Fluxo Mensal');
+ const ind=[['Indicador','Valor']].concat(Object.keys(kpi).map(k=>[k,typeof kpi[k]==='number'?Math.round(kpi[k]*1000)/1000:kpi[k]]));
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(ind),'Indicadores');
+ XLSX.writeFile(wb,'fluxo_de_caixa.xlsx');
+}
+function backup(){
+ const blob=new Blob([JSON.stringify(state,null,1)],{type:'application/json'});
+ const a=el('a');a.href=URL.createObjectURL(blob);a.download='dashboard_backup.json';a.click();
+}
+function resetExample(){if(confirm('Substituir todos os dados pelos de exemplo?')){state=clone(EXAMPLE);save();buildData();renderDash();}}
+
+document.getElementById('viewData').addEventListener('input',e=>{
+ if(e.target.id&&e.target.id.indexOf('p_')===0)onParam();else onEdit(e);
+});
+document.getElementById('viewData').addEventListener('change',onEdit);
+document.getElementById('restore').addEventListener('change',e=>{
+ const f=e.target.files[0];if(!f)return;const rd=new FileReader();
+ rd.onload=ev=>{try{state=JSON.parse(ev.target.result);save();buildData();renderDash();alert('Backup restaurado.');}catch(err){alert('Arquivo inválido.');}};
+ rd.readAsText(f);
+});
+
+state=load()||clone(EXAMPLE);
+buildDash();buildData();renderDash();save();
+</script>
+</body>
+</html>
